@@ -20,15 +20,11 @@
       <p>驾驶位车门：<strong data-car-part="door">关闭</strong></p>
       <p>后备箱：<strong data-car-part="trunk">关闭</strong></p>
     </section>
-    <section class="voice-check" aria-label="语音指令验证">
-      <h2>语音指令验证</h2>
-      <p>当前语音只显示识别文本和控制意图，不会改变车辆状态。</p>
-      <p id="webgl">检查 WebGL…</p>
+    <section class="voice-check" aria-label="语音控制">
+      <h2>语音控制</h2>
       <button id="record" type="button">点击开始录音</button>
-      <p id="status" role="status">待机</p>
-      <p id="audio-info"></p>
-      <p id="transcript"></p>
-      <p id="intent-result"></p>
+      <p id="status" role="status"></p>
+      <p id="transcript" aria-live="polite"></p>
     </section>
   </main>
   <script type="module" src="/src/main.ts"></script>

@@ -13,12 +13,7 @@ carState.subscribe(state => {
 
 const button = document.querySelector<HTMLButtonElement>('#record')!;
 const status = document.querySelector<HTMLElement>('#status')!;
-const info = document.querySelector<HTMLElement>('#audio-info')!;
 const transcript = document.querySelector<HTMLElement>('#transcript')!;
-const intentResult = document.querySelector<HTMLElement>('#intent-result')!;
-const partNames = { window: '驾驶位车窗', door: '驾驶位车门', trunk: '后备箱' } as const;
-const canvas = document.createElement('canvas');
-document.querySelector<HTMLElement>('#webgl')!.textContent = canvas.getContext('webgl2') || canvas.getContext('webgl') ? 'WebGL 可用' : 'WebGL 不可用';
 
 let stream: MediaStream | null = null;
 let recorder: MediaRecorder | null = null;
@@ -58,25 +53,19 @@ async function toWav(blob: Blob): Promise<Blob> {
 async function transcribe(blob: Blob) {
   status.textContent = '识别中…';
   const wav = await toWav(blob);
-  info.textContent = `WAV / PCM 16-bit / mono / 16000 Hz / ${wav.size} bytes`;
   const response = await fetch('/api/transcribe', { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav });
   const result = await response.json() as { text?: string; error?: string };
   if (!response.ok) throw new Error(result.error || '转写失败');
   transcript.textContent = `转写文本：${result.text || '（空）'}`;
   if (!result.text?.trim()) {
     status.textContent = '未识别到语音';
-    intentResult.textContent = '';
     return;
   }
   const intent = parseVoiceCommand(result.text);
   if (intent) {
-    const alreadyAtTarget = carState.getState()[intent.part] === intent.open;
     carState.set(intent.part, intent.open);
-    intentResult.textContent = `控制意图：${partNames[intent.part]} → ${intent.open ? '打开' : '关闭'}${alreadyAtTarget ? '（已处于该状态）' : '（已执行）'}`;
-  } else {
-    intentResult.textContent = '不支持此指令';
   }
-  status.textContent = '识别完成';
+  status.textContent = intent ? '' : '不支持此指令';
 }
 
 button.addEventListener('click', async () => {
@@ -92,8 +81,6 @@ button.addEventListener('click', async () => {
   button.disabled = true;
   status.textContent = '正在请求麦克风…';
   transcript.textContent = '';
-  info.textContent = '';
-  intentResult.textContent = '';
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     chunks = [];
@@ -103,7 +90,7 @@ button.addEventListener('click', async () => {
       stream?.getTracks().forEach(track => track.stop()); stream = null;
       const blob = new Blob(chunks, { type: recorder?.mimeType || 'audio/webm' });
       if (!blob.size) { status.textContent = '未录到音频'; phase = 'idle'; button.disabled = false; button.textContent = '点击开始录音'; return; }
-      void transcribe(blob).catch(e => { status.textContent = errorMessage(e); intentResult.textContent = ''; }).finally(() => { phase = 'idle'; button.disabled = false; button.textContent = '点击开始录音'; });
+      void transcribe(blob).catch(e => { status.textContent = errorMessage(e); }).finally(() => { phase = 'idle'; button.disabled = false; button.textContent = '点击开始录音'; });
     }, { once: true });
     recorder.start();
     phase = 'recording';

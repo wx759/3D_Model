@@ -23,7 +23,7 @@ async function say(text, status = 200) {
   await pause(250);
   await page.click('#record');
   await page.waitForFunction(() => document.querySelector('#record')?.textContent === '点击开始录音');
-  return page.$eval('#intent-result', element => element.textContent);
+  return page.evaluate(() => ({ transcript: document.querySelector('#transcript')?.textContent, status: document.querySelector('#status')?.textContent }));
 }
 
 before(async () => {
@@ -52,20 +52,20 @@ after(async () => { await browser?.close(); vite?.kill(); });
 
 test('P4-01: voice sets all three car parts open and closed independently', async () => {
   for (const [name, part] of [['车窗', 'window'], ['车门', 'door'], ['后备箱', 'trunk']]) {
-    assert.match(await say(`打开${name}`), /已执行/);
+    assert.match((await say(`打开${name}`)).transcript, new RegExp(`打开${name}`));
     assert.equal((await car())[part], '打开');
   }
   for (const [name, part] of [['车窗', 'window'], ['车门', 'door'], ['后备箱', 'trunk']]) {
-    assert.match(await say(`关闭${name}`), /已执行/);
+    assert.match((await say(`关闭${name}`)).transcript, new RegExp(`关闭${name}`));
     assert.equal((await car())[part], '关闭');
   }
 });
 
 test('P4-03/04: unsupported commands preserve state and repeated commands are idempotent', async () => {
-  assert.match(await say('打开 车窗。'), /已执行/);
-  assert.match(await say('打开车窗'), /已处于该状态/);
+  assert.match((await say('打开 车窗。')).transcript, /打开 车窗/);
+  assert.match((await say('打开车窗')).transcript, /打开车窗/);
   assert.equal((await car()).window, '打开');
-  assert.equal(await say('打开副驾驶车门'), '不支持此指令');
+  assert.equal((await say('打开副驾驶车门')).status, '不支持此指令');
   assert.deepEqual(await car(), { window: '打开', door: '关闭', trunk: '关闭' });
 });
 
@@ -90,7 +90,7 @@ test('P4-06/07: mouse and voice share state, including after voice failure', asy
   assert.equal((await car()).door, '打开');
   await page.mouse.click(660, 480);
   assert.equal((await car()).door, '关闭');
-  assert.match(await say('关上车门'), /已处于该状态/);
+  assert.match((await say('关上车门')).transcript, /关上车门/);
   await say('打开车门', 502);
   await page.mouse.click(660, 480);
   assert.equal((await car()).door, '打开');

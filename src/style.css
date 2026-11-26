@@ -17,4 +17,5 @@ button:disabled{opacity:.65;cursor:wait}
 .voice-check h2{font-size:1.1rem;margin:0 0 8px}
 .voice-check p{margin:8px 0;color:#526275}
 #record{margin-top:10px;touch-action:none}
-#status,#transcript,#audio-info,#intent-result{min-height:1.4rem;overflow-wrap:anywhere}
+#status,#transcript{overflow-wrap:anywhere}
+#status:empty,#transcript:empty{display:none}
