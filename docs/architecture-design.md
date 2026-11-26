@@ -2,7 +2,7 @@
 
 ## 1. 设计依据与结论
 
-本设计以 [需求文档](./requirement.md) 和 [测试计划](./test-plan.md) 为准，覆盖桌面 Chrome、简化左舵车模、驾驶位车窗与车门及后备箱、点击切换、按住说话的中文语音控制。首版不连接真实车辆，不增加其他可控部件或自由对话能力。
+本设计以 [需求文档](./requirement.md) 和 [测试计划](./test-plan.md) 为准，覆盖桌面 Chrome、简化左舵车模、驾驶位车窗与车门及后备箱、点击切换、点击开始、再次点击结束的中文语音控制。首版不连接真实车辆，不增加其他可控部件或自由对话能力。
 
 **推荐方案：**前端采用 Vite + TypeScript + 原生 DOM + Three.js；后端采用 Node.js + Express，仅负责安全地转发录音到 DeepSeek ASR 并返回转写文本；前端用固定词表解析文本。三维点击和语音命令只产生操作意图，由同一个车况状态模块执行。无需 React、数据库、物理引擎、聊天大模型或额外语音服务订阅。
 
@@ -16,12 +16,12 @@
 | 3D 备选 | React Three Fiber | 与 React 状态结合紧密 | 同时引入 React 和额外 3D 抽象，不符合首版最小实现目标 | 首版不采用。 |
 | 车模 | Three.js 基础几何体组合 | 无外部模型依赖，部件层级和转轴可直接控制 | 视觉效果偏简化 | **推荐**，符合“自定义简单模型”。 |
 | 车模备选 | Blender 建模并导出 glTF | 外观自由度高 | 增加建模、导出、动画轴和资源管理步骤 | 首版不采用。 |
-| 语音转文字 | DeepSeek ASR | 用户已有 DeepSeek API；官方支持中文和一次性上传音频，契合松开后识别的流程 | 需要最小后端保护密钥；依赖网络、服务可用性及受支持的音频格式 | **推荐**。[官方 ASR 文档](https://api-docs.deepseek.com/zh-cn/guides/asr/)。 |
+| 语音转文字 | DeepSeek ASR | 用户已有 DeepSeek API；官方支持中文和一次性上传音频，契合结束录音后识别的流程 | 需要最小后端保护密钥；依赖网络、服务可用性及受支持的音频格式 | **推荐**。[官方 ASR 文档](https://api-docs.deepseek.com/zh-cn/guides/asr/)。 |
 | 语音备选 | 浏览器 Web Speech `SpeechRecognition` | 无需自建语音代理 | MDN 标注兼容性有限，部分浏览器会使用远端识别服务，实际可用性由浏览器环境决定 | 若 DeepSeek ASR 在目标环境不可用，再评估。[MDN](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition)。 |
 | 后端 | Node.js + Express | 仅需一个音频转写入口；可安全保存 API 密钥 | 需启动一个轻量服务 | **推荐**。 |
 | 后端备选 | 无后端、浏览器直连 DeepSeek | 少一个服务 | API 密钥会暴露在浏览器，不能作为可交付方案 | 不采用。 |
 
-DeepSeek 的**ASR 接口可以用**，无需再调用 DeepSeek 聊天模型解析指令，也无需订阅另一家模型。官方接口为 `POST /v1/tools/asr`，输入为 `multipart/form-data` 的音频文件，输出包含转写文本；支持 16 位 PCM WAV 或 Ogg Opus、最大 8 MiB、最长 120 秒，且不支持流式转写。[来源](https://api-docs.deepseek.com/zh-cn/guides/asr/)。本设计选择按住录音、松开后一次性上传，恰好匹配该接口。
+DeepSeek 的**ASR 接口可以用**，无需再调用 DeepSeek 聊天模型解析指令，也无需订阅另一家模型。官方接口为 `POST /v1/tools/asr`，输入为 `multipart/form-data` 的音频文件，输出包含转写文本；支持 16 位 PCM WAV 或 Ogg Opus、最大 8 MiB、最长 120 秒，且不支持流式转写。[来源](https://api-docs.deepseek.com/zh-cn/guides/asr/)。本设计选择点击开始录音、再次点击结束后一次性上传，恰好匹配该接口。
 
 ## 3. 总体结构与数据流
 
@@ -29,7 +29,7 @@ DeepSeek 的**ASR 接口可以用**，无需再调用 DeepSeek 聊天模型解�
 flowchart LR
     Mouse[鼠标点击] --> Pick[3D 命中识别]
     Pick --> Intent[车控意图]
-    Mic[按住麦克风] --> Capture[浏览器录音]
+    Mic[点击麦克风开始/结束] --> Capture[浏览器录音]
     Capture --> Proxy[Express 转写入口]
     Proxy --> ASR[DeepSeek ASR]
     ASR --> Proxy --> Transcript[转写文本]
@@ -51,7 +51,7 @@ flowchart LR
 | 视角控制 | 接收拖动、滚轮、重置；维护初始相机参数与缩放上下界 | 不改变部件状态 |
 | 3D 命中识别 | 根据鼠标位置返回 `window`、`door`、`trunk` 或无目标 | 不直接开关部件 |
 | 车况状态 | 接收 `toggle(部件)` 或 `set(部件, 开/关)`；发布目标状态与动画进度 | 不知道操作来自鼠标还是语音 |
-| 语音采集 | 按住采集、松开形成音频；报告待机、聆听、识别中或失败 | 不解析车控指令 |
+| 语音采集 | 首次点击采集、再次点击形成音频；报告待机、聆听、识别中或失败 | 不解析车控指令 |
 | 转写代理 | 接收音频、校验格式与大小、附加服务端密钥、调用 ASR、返回文本或错误 | 不判断车况，不持久化录音 |
 | 指令解析 | 将转写文本映射为 `set(部件, 开/关)` 或“不支持” | 不使用生成式模型猜测意图 |
 | 页面反馈 | 根据状态和识别结果更新状态文字、操作提示 | 不维护第二份车况 |
@@ -79,7 +79,7 @@ flowchart LR
 
 ### 5.1 端到端链路
 
-1. 用户按住麦克风按钮后，浏览器申请麦克风权限并采集音频；松开后结束本次录音。`getUserMedia` 需安全上下文，开发时可使用 `localhost`，正式访问需 HTTPS，且须由用户授权。[来源](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)。
+1. 用户首次点击麦克风按钮后，浏览器申请麦克风权限并采集音频；再次点击后结束本次录音。`getUserMedia` 需安全上下文，开发时可使用 `localhost`，正式访问需 HTTPS，且须由用户授权。[来源](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)。
 2. 浏览器将本次录音整理为 DeepSeek 支持的 **16 位 PCM WAV**，再上传到本项目后端。选择统一 WAV 格式，避免 Chrome 默认录音容器与 ASR 接口格式不一致；无需引入 FFmpeg。实现阶段应在目标 Chrome 环境验证采样率、声道和文件大小满足 ASR 限制。
 3. Express 仅接收本应用发起的音频请求，进行基本格式与大小校验，把文件转发给 DeepSeek ASR，返回转写文本；密钥只放在服务端环境变量中，不写入前端构建产物、仓库或日志。录音不落盘、不持久化。
 4. 前端对文本做最小规范化：去掉词间空格和句末标点。按需求的固定词表匹配对象别名与动作词；“降下”映射车窗打开，“升起”映射车窗关闭。只接受完整匹配，不用包含关系或生成式模型推测，以免“打开副驾驶车门”误操作驾驶位车门。
@@ -95,7 +95,7 @@ flowchart LR
 | 转写内容不匹配固定词表 | 显示转写文本和“不支持此指令” | 不变 |
 | 命令目标状态已达到 | 显示“已处于该状态” | 保持原状态 |
 
-DeepSeek ASR 是一次性转写接口，不能把“聆听”和“识别中”当作实时转写效果；页面在按住时显示聆听，松开并等待接口返回时显示识别中。[来源](https://api-docs.deepseek.com/zh-cn/guides/asr/)。
+DeepSeek ASR 是一次性转写接口，不能把“聆听”和“识别中”当作实时转写效果；页面在录音期间显示聆听，第二次点击后等待接口返回时显示识别中。[来源](https://api-docs.deepseek.com/zh-cn/guides/asr/)。
 
 ## 6. 共享状态与动画
 

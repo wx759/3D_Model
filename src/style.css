@@ -1,0 +1,17 @@
+:root{font-family:system-ui,sans-serif;color:#182234;background:#f4f7fb}
+*{box-sizing:border-box}
+body{margin:0}
+main{width:min(1200px,calc(100% - 40px));margin:28px auto 56px}
+h1{margin:0 0 8px;font-size:1.8rem}
+header p{margin:0 0 20px;color:#526275}
+.viewer{position:relative;background:#e9f1fa;border:1px solid #cbd9e8;border-radius:16px;overflow:hidden}
+#car-view{width:100%;height:clamp(420px,62vh,700px)}
+#car-view canvas{display:block}
+button{padding:.75rem 1rem;border:0;border-radius:9px;background:#1765c1;color:white;font-size:1rem;cursor:pointer}
+button:disabled{opacity:.65;cursor:wait}
+#reset-view{position:absolute;right:18px;bottom:18px}
+.voice-check{margin-top:20px;padding:20px 24px;background:white;border:1px solid #dbe4ee;border-radius:14px}
+.voice-check h2{font-size:1.1rem;margin:0 0 8px}
+.voice-check p{margin:8px 0;color:#526275}
+#record{margin-top:10px;touch-action:none}
+#status,#transcript,#audio-info{min-height:1.4rem;overflow-wrap:anywhere}

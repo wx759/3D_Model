@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D 车模 Demo</title>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>3D 车模 Demo</h1>
+      <p>按住鼠标左键拖动旋转，滚动滚轮缩放。</p>
+    </header>
+    <section class="viewer" aria-label="3D 汽车模型">
+      <div id="car-view"></div>
+      <button id="reset-view" type="button">重置视角</button>
+    </section>
+    <section class="voice-check" aria-label="语音转写验证">
+      <h2>语音转写验证</h2>
+      <p>此阶段只展示转写文本，车辆语音控制将在后续阶段接入。</p>
+      <p id="webgl">检查 WebGL…</p>
+      <button id="record" type="button">点击开始录音</button>
+      <p id="status" role="status">待机</p>
+      <p id="audio-info"></p>
+      <p id="transcript"></p>
+    </section>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
