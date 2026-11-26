@@ -69,7 +69,13 @@ async function transcribe(blob: Blob) {
     return;
   }
   const intent = parseVoiceCommand(result.text);
-  intentResult.textContent = intent ? `控制意图：${partNames[intent.part]} → ${intent.open ? '打开' : '关闭'}` : '不支持此指令';
+  if (intent) {
+    const alreadyAtTarget = carState.getState()[intent.part] === intent.open;
+    carState.set(intent.part, intent.open);
+    intentResult.textContent = `控制意图：${partNames[intent.part]} → ${intent.open ? '打开' : '关闭'}${alreadyAtTarget ? '（已处于该状态）' : '（已执行）'}`;
+  } else {
+    intentResult.textContent = '不支持此指令';
+  }
   status.textContent = '识别完成';
 }
 
