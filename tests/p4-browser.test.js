@@ -109,3 +109,49 @@ test('P4-07/08: failed voice request preserves state and refresh resets car', as
   await page.reload({ waitUntil: 'networkidle0' });
   assert.deepEqual(await car(), { window: '关闭', door: '关闭', trunk: '关闭' });
 });
+
+test('RG-20: voice UI has one record button and shows transcript without intent details', async () => {
+  assert.equal(await page.$$eval('.voice-check button', buttons => buttons.length), 1);
+  await say('打开车窗');
+  assert.match(await page.$eval('#transcript', element => element.textContent), /打开车窗/);
+  assert.equal(await page.$eval('#status', element => element.textContent), '');
+  assert.equal(await page.$('#intent-result'), null);
+  assert.equal((await car()).window, '打开');
+  await say('打开车窗');
+  assert.equal((await car()).window, '打开');
+  assert.equal(await page.$eval('#status', element => element.textContent), '');
+});
+
+test('RG-15/16: format variants work and embedded valid phrases are rejected', async () => {
+  for (const [text, part, expected] of [
+    ['打开 车窗', 'window', '打开'],
+    ['关闭驾驶位 车门。', 'door', '关闭'],
+    ['开 尾箱！', 'trunk', '打开'],
+  ]) {
+    await say(text);
+    assert.equal((await car())[part], expected, text);
+  }
+  const before = await car();
+  for (const text of ['打开车灯', '打开副驾驶车门', '播放音乐', '请打开车窗再关车门']) {
+    assert.equal((await say(text)).status, '不支持此指令');
+    assert.deepEqual(await car(), before, text);
+  }
+  assert.match((await say('')).status, /未识别到语音/);
+  assert.deepEqual(await car(), before);
+});
+
+test('RG-18: service failure preserves state and a later request can recover', async () => {
+  await say('打开车窗', 502);
+  assert.equal((await car()).window, '关闭');
+  await say('打开车窗');
+  assert.equal((await car()).window, '打开');
+});
+
+test('RG-19: mouse reverses a voice target while its animation is in progress', async () => {
+  await say('打开车门');
+  await page.mouse.click(660, 480);
+  await pause(650);
+  assert.equal((await car()).door, '关闭');
+  assert.equal((await car()).window, '关闭');
+  assert.equal((await car()).trunk, '关闭');
+});
