@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import type { CarPart, CarState } from './carState';
 
 function box(parent: THREE.Object3D, size: [number, number, number], position: [number, number, number], material: THREE.Material) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
@@ -37,22 +38,27 @@ function buildCar() {
 
   const door = new THREE.Group();
   door.name = 'driverDoor';
-  door.position.set(0.94, 0.79, -0.935); // hinge reserved for P2
+  door.userData.part = 'door';
+  door.position.set(0.94, 0.79, -0.935);
   car.add(door);
   box(door, [1.38, 0.58, 0.055], [-0.69, 0, 0], paintLight);
   box(door, [0.16, 0.035, 0.012], [-0.92, 0.07, -0.037], hub);
 
   const window = new THREE.Group();
   window.name = 'driverWindow';
-  window.position.set(0.29, 1.43, -0.82); // vertical travel reserved for P2
-  car.add(window);
+  window.userData.part = 'window';
+  window.position.set(-0.65, 0.64, 0.115);
+  door.add(window);
   box(window, [0.87, 0.37, 0.035], [0, 0, 0], glass);
-  box(car, [0.94, 0.035, 0.05], [0.29, 1.23, -0.84], trim);
+  const windowHit = box(door, [0.87, 0.37, 0.015], [-0.65, 0.64, -0.07], new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+  windowHit.userData.part = 'window';
+  box(door, [0.94, 0.035, 0.05], [-0.65, 0.44, 0.095], trim);
   box(car, [0.92, 0.36, 0.025], [-0.73, 1.43, -0.815], glass);
 
   const trunk = new THREE.Group();
   trunk.name = 'trunkLid';
-  trunk.position.set(-1.2, 1.15, 0); // hinge reserved for P2
+  trunk.userData.part = 'trunk';
+  trunk.position.set(-1.2, 1.15, 0);
   car.add(trunk);
   box(trunk, [1.12, 0.16, 1.8], [-0.56, 0, 0], paintLight);
 
@@ -74,10 +80,10 @@ function buildCar() {
     box(car, [0.055, 0.2, 0.34], [2.38, 0.91, z], headlight);
     box(car, [0.055, 0.22, 0.34], [-2.38, 0.91, z], taillight);
   }
-  return car;
+  return { car, door, window, trunk };
 }
 
-export function createCarScene(container: HTMLElement, resetButton: HTMLButtonElement) {
+export function createCarScene(container: HTMLElement, resetButton: HTMLButtonElement, carState: CarState) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xeef4fb);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
@@ -94,7 +100,8 @@ export function createCarScene(container: HTMLElement, resetButton: HTMLButtonEl
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.02;
   scene.add(ground);
-  scene.add(buildCar());
+  const { car, door, window: driverWindow, trunk } = buildCar();
+  scene.add(car);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, 0.88, 0);
@@ -105,6 +112,41 @@ export function createCarScene(container: HTMLElement, resetButton: HTMLButtonEl
   controls.maxPolarAngle = 1.48;
   controls.update();
   controls.saveState();
+
+  const raycaster = new THREE.Raycaster();
+  let pointerDown: { x: number; y: number; id: number } | null = null;
+  const onPointerDown = (event: PointerEvent) => {
+    if (event.button === 0) pointerDown = { x: event.clientX, y: event.clientY, id: event.pointerId };
+  };
+  const onPointerUp = (event: PointerEvent) => {
+    if (!pointerDown || pointerDown.id !== event.pointerId || event.button !== 0) return;
+    const moved = Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y);
+    pointerDown = null;
+    if (moved > 5) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    const y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
+    const hit = raycaster.intersectObject(car, true)[0];
+    if (!hit) return;
+    let object: THREE.Object3D | null = hit.object;
+    while (object && object !== car) {
+      const part = object.userData.part as CarPart | undefined;
+      if (part === 'window' || part === 'door' || part === 'trunk') {
+        carState.toggle(part);
+        return;
+      }
+      object = object.parent;
+    }
+  };
+  renderer.domElement.addEventListener('pointerdown', onPointerDown);
+  renderer.domElement.addEventListener('pointerup', onPointerUp);
+  renderer.domElement.addEventListener('pointercancel', () => { pointerDown = null; });
+
+  const progress: Record<CarPart, number> = { window: 0, door: 0, trunk: 0 };
+  const clock = new THREE.Clock();
+  const approach = (current: number, target: number, step: number) =>
+    current < target ? Math.min(target, current + step) : Math.max(target, current - step);
 
   const resize = () => {
     const width = container.clientWidth;
@@ -118,11 +160,21 @@ export function createCarScene(container: HTMLElement, resetButton: HTMLButtonEl
   observer.observe(container);
   resize();
   resetButton.addEventListener('click', () => controls.reset());
-  renderer.setAnimationLoop(() => renderer.render(scene, camera));
+  renderer.setAnimationLoop(() => {
+    const target = carState.getState();
+    const step = Math.min(clock.getDelta(), 0.05) / 0.55;
+    for (const part of ['window', 'door', 'trunk'] as const) progress[part] = approach(progress[part], target[part] ? 1 : 0, step);
+    driverWindow.position.y = 0.64 - 0.49 * progress.window;
+    door.rotation.y = -1.08 * progress.door;
+    trunk.rotation.z = -1.08 * progress.trunk;
+    renderer.render(scene, camera);
+  });
 
   return () => {
     observer.disconnect();
     renderer.setAnimationLoop(null);
+    renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+    renderer.domElement.removeEventListener('pointerup', onPointerUp);
     controls.dispose();
     scene.traverse(object => {
       if (object instanceof THREE.Mesh) {

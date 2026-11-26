@@ -10,6 +10,9 @@ header p{margin:0 0 20px;color:#526275}
 button{padding:.75rem 1rem;border:0;border-radius:9px;background:#1765c1;color:white;font-size:1rem;cursor:pointer}
 button:disabled{opacity:.65;cursor:wait}
 #reset-view{position:absolute;right:18px;bottom:18px}
+.car-status{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}
+.car-status p{margin:0;padding:12px 16px;background:white;border:1px solid #dbe4ee;border-radius:10px}
+.car-status strong{color:#1765c1}
 .voice-check{margin-top:20px;padding:20px 24px;background:white;border:1px solid #dbe4ee;border-radius:14px}
 .voice-check h2{font-size:1.1rem;margin:0 0 8px}
 .voice-check p{margin:8px 0;color:#526275}

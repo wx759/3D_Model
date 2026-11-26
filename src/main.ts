@@ -1,7 +1,14 @@
 import './style.css';
 import { createCarScene } from './carScene';
+import { createCarState } from './carState';
 
-createCarScene(document.querySelector<HTMLElement>('#car-view')!, document.querySelector<HTMLButtonElement>('#reset-view')!);
+const carState = createCarState();
+createCarScene(document.querySelector<HTMLElement>('#car-view')!, document.querySelector<HTMLButtonElement>('#reset-view')!, carState);
+carState.subscribe(state => {
+  document.querySelector<HTMLElement>('[data-car-part="window"]')!.textContent = state.window ? '打开' : '关闭';
+  document.querySelector<HTMLElement>('[data-car-part="door"]')!.textContent = state.door ? '打开' : '关闭';
+  document.querySelector<HTMLElement>('[data-car-part="trunk"]')!.textContent = state.trunk ? '打开' : '关闭';
+});
 
 const button = document.querySelector<HTMLButtonElement>('#record')!;
 const status = document.querySelector<HTMLElement>('#status')!;
