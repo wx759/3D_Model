@@ -41,16 +41,23 @@ P0 检查服务与音频接口，P1 检查 3D 视角，P2 检查鼠标车控，P
 
 ## 代码结构
 
-| 路径 | 职责 |
-| --- | --- |
-| `index.html`、`src/style.css` | 页面结构、车模容器、状态文字与语音控件样式 |
-| `src/main.ts` | 页面入口；录音、WAV 转换、转写请求及车控意图接线 |
-| `src/carScene.ts` | Three.js 简化车模、相机、射线命中、鼠标操作与开关动画 |
-| `src/carState.ts` | 唯一车况状态；提供设置、切换与订阅接口 |
-| `src/voiceCommand.ts` | 中文固定词表解析，返回部件和目标开关状态 |
-| `server/index.js` | Express 转写接口；校验音频并使用服务端密钥调用 DeepSeek ASR |
-| `tests/` | P0～P4 自动化测试，包括浏览器交互与服务接口测试 |
-| `docs/` | 需求、架构、实施和总测试计划 |
-| `acceptance/` | 各阶段及全量回归测试清单和执行记录 |
+```text
+.
+├── .env.example                 # 服务端密钥配置示例
+├── index.html                   # 页面结构和车模容器
+├── package.json                 # 依赖与运行命令
+├── vite.config.ts               # 前端开发服务及 API 代理配置
+├── src/
+│   ├── main.ts                  # 页面入口、录音转写及车控接线
+│   ├── carScene.ts              # 车模、视角、点击命中与动画
+│   ├── carState.ts              # 唯一车况状态
+│   ├── voiceCommand.ts          # 中文固定词表解析
+│   └── style.css                # 页面样式
+├── server/
+│   └── index.js                 # 音频校验与 DeepSeek ASR 转发
+├── tests/                       # P0～P4 自动化测试
+├── docs/                        # 需求、架构、实施和总测试计划
+└── acceptance/                  # 阶段验收与全量回归记录
+```
 
 浏览器录音在内存中转换为 16 位 PCM WAV；后端转发至 DeepSeek ASR，录音不写入仓库。首版不连接真实车辆，也不保存刷新前的车况。
